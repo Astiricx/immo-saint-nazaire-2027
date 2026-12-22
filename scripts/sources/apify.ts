@@ -121,6 +121,24 @@ export const APIFY_PORTALS: ApifyPortal[] = [
     domain: 'leboncoin.fr',
     actors: [
       {
+        // 1000 est le maximum accepté par cet Actor, bien au-delà des annonces de la recherche.
+        actorId: 'data_alchemist/leboncoin',
+        input: { startUrls: [{ url: LEBONCOIN_SEARCH_URL }], maxResults: 1000, proxyConfiguration: FR_RESIDENTIAL },
+        furnishedFilter: true,
+      },
+      {
+        // Même Actor sans proxy résidentiel (non accessible sur certains comptes gratuits) :
+        // d'abord ses propres connexions, puis les proxys datacenter inclus dans l'offre gratuite.
+        actorId: 'data_alchemist/leboncoin',
+        input: { startUrls: [{ url: LEBONCOIN_SEARCH_URL }], maxResults: 1000 },
+        furnishedFilter: true,
+      },
+      {
+        actorId: 'data_alchemist/leboncoin',
+        input: { startUrls: [{ url: LEBONCOIN_SEARCH_URL }], maxResults: 1000, proxyConfiguration: { useApifyProxy: true } },
+        furnishedFilter: true,
+      },
+      {
         // Proxys fournis par l'Actor lui-même (ceux du compte Apify gratuit sont refusés par
         // Leboncoin depuis mi-décembre 2026). Recherche « meublé » à Saint-Nazaire, 600 € et 20 m²
         // au plus : le plafond de prix écarte les ventes. Fiche complète pour lire « meublé ».
@@ -150,12 +168,6 @@ export const APIFY_PORTALS: ApifyPortal[] = [
           sortBy: 'newest',
           maxResultsPerSearch: 1000,
         },
-        furnishedFilter: true,
-      },
-      {
-        // 1000 est le maximum accepté par cet Actor, bien au-delà des annonces de la recherche.
-        actorId: 'data_alchemist/leboncoin',
-        input: { startUrls: [{ url: LEBONCOIN_SEARCH_URL }], maxResults: 1000, proxyConfiguration: FR_RESIDENTIAL },
         furnishedFilter: true,
       },
       {
@@ -654,6 +666,22 @@ async function creditAllowsRun(): Promise<boolean> {
   return !usage || usage.limit - usage.used >= MAX_RUN_COST_USD;
 }
 
+/** Groupes de proxys accessibles au compte (noms seulement, jamais le mot de passe). */
+async function proxyGroups(): Promise<string> {
+  try {
+    const response = await apify('/users/me');
+    if (!response.ok) return `inconnu (HTTP ${response.status})`;
+    const body = (await response.json()) as {
+      data?: { proxy?: { groups?: { name?: string; availableCount?: number }[] }; plan?: { id?: string } };
+    };
+    const groups = body.data?.proxy?.groups ?? [];
+    const names = groups.map((g) => `${g.name}${g.availableCount != null ? `(${g.availableCount})` : ''}`).join(', ');
+    return `${names || 'aucun groupe'} ; offre ${body.data?.plan?.id ?? 'inconnue'}`;
+  } catch {
+    return 'inconnu';
+  }
+}
+
 /** Consommation du mois sur le compte Apify, en dollars : { used, limit }, si l'API la donne. */
 export async function apifyUsage(): Promise<{ used: number; limit: number } | null> {
   try {
@@ -776,6 +804,7 @@ export function apifySource(portal: ApifyPortal): ListingSource {
     async fetch(debug) {
       const failures: string[] = [];
       const before = await apifyUsage();
+      if (debug) console.log(`  proxys du compte Apify : ${await proxyGroups()}`);
       for (const actor of portal.actors) {
         const items: Item[] = [];
         /** Résultats issus d'une recherche déjà filtrée sur « meublé ». */
