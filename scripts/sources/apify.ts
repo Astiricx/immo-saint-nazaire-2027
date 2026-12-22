@@ -70,6 +70,9 @@ const AVIV_LOCATION = 'AD08FR17295';
 export const LEBONCOIN_SEARCH_URL =
   `https://www.leboncoin.fr/recherche?category=10&locations=Saint-Nazaire_${POSTCODE}&real_estate_type=1,2&furnished=1&square=${CRITERIA.minSurface}-max&price=min-${SEARCH_MAX_RENT}`;
 
+export const SELOGER_SEARCH_URL =
+  `https://www.seloger.com/classified-search?distributionTypes=Rent&estateTypes=House,Apartment&locations=${AVIV_LOCATION}&priceMax=${SEARCH_MAX_RENT}&spaceMin=${CRITERIA.minSurface}`;
+
 export const LOGICIMMO_SEARCH_URL =
   `https://www.logic-immo.com/classified-search?distributionTypes=Rent&estateTypes=House,Apartment&locations=${AVIV_LOCATION}&priceMax=${SEARCH_MAX_RENT}&spaceMin=${CRITERIA.minSurface}`;
 
@@ -117,6 +120,22 @@ export const APIFY_PORTALS: ApifyPortal[] = [
     label: 'Leboncoin',
     domain: 'leboncoin.fr',
     actors: [
+      {
+        // Recherche par filtres (location, Saint-Nazaire, meublé, loyer, surface), proxys compris.
+        // data_alchemist/leboncoin est bloqué par Leboncoin depuis mi-décembre 2026.
+        actorId: 'omkar-cloud/leboncoin-real-estate-scraper',
+        input: {
+          propertyCategory: '10',
+          location: POSTCODE,
+          propertyTypes: ['1', '2'],
+          furnished: '1',
+          maxPrice: SEARCH_MAX_RENT,
+          minSurface: CRITERIA.minSurface,
+          sortBy: 'newest',
+          maxResultsPerSearch: 1000,
+        },
+        furnishedFilter: true,
+      },
       {
         // 1000 est le maximum accepté par cet Actor, bien au-delà des annonces de la recherche.
         actorId: 'data_alchemist/leboncoin',
@@ -237,6 +256,17 @@ export const APIFY_PORTALS: ApifyPortal[] = [
     label: 'SeLoger',
     domain: 'seloger.com',
     actors: [
+      {
+        // Payé à l'annonce, proxys résidentiels compris : recherche filtrée (loyer, surface).
+        actorId: 'tagadanar/french-real-estate-seloger',
+        input: {
+          searchUrls: [SELOGER_SEARCH_URL],
+          maxPrice: SEARCH_MAX_RENT,
+          minSurface: CRITERIA.minSurface,
+          maxResults: 1000,
+        },
+        furnishedFilter: false,
+      },
       {
         // Recherche par ville, appartements puis maisons. L'Actor n'accepte pas les URL de recherche
         // filtrées (loyer, surface) : le filtrage se fait ensuite. Le portail ne publie pas de champ
@@ -475,7 +505,7 @@ export function toRawListing(
 
   const chargesLabel = toText(item.chargesLabel);
   const charges = toNumber(
-    first(item, ['charges', 'chargesAmount', 'monthlyCharges', 'pricing.charges', 'serviceCharges']) ??
+    first(item, ['charges', 'chargesAmount', 'monthlyCharges', 'monthly_charges', 'pricing.charges', 'serviceCharges']) ??
       (/\d/.test(chargesLabel) ? chargesLabel : undefined),
   );
   const included = chargesIncluded(item);
@@ -490,7 +520,7 @@ export function toRawListing(
 
   const rooms = toNumber(first(item, ['roomsQuantity', 'rooms', 'roomCount', 'numberOfRooms', 'nbRooms']) ?? attribute(item, ['rooms']));
   const typeHint = [
-    toText(first(item, ['propertySubtype', 'propertySubType', 'subType', 'propertyType', 'type'])),
+    toText(first(item, ['propertySubtype', 'propertySubType', 'subType', 'propertyType', 'property_type', 'type'])),
     toText(attribute(item, ['real_estate_type'])),
   ].join(' ');
   let title = toText(first(item, ['subject', 'title', 'name', 'heading'])) || typeHint || 'Appartement';
@@ -516,9 +546,9 @@ export function toRawListing(
   // La recherche filtrait déjà sur « meublé » : sans indication contraire, l'annonce l'est.
   if (furnished === null && furnishedFilter) furnished = true;
 
-  const published = toText(first(item, ['first_publication_date', 'publicationDate', 'publishedAt', 'createdAt', 'creationDate', 'date']));
+  const published = toText(first(item, ['first_publication_date', 'publicationDate', 'publishedAt', 'published_at', 'createdAt', 'creationDate', 'date']));
   const availability = toText(first(item, ['availableFrom', 'availabilityDate', 'availableDate', 'available_date', 'availability']));
-  const ref = toText(first(item, ['id', 'list_id', 'listId', 'adId', 'reference'])) || url;
+  const ref = toText(first(item, ['id', 'list_id', 'listId', 'adId', 'ad_id', 'reference'])) || url;
 
   return {
     source: portal.id,
