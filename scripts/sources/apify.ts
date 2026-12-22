@@ -767,6 +767,17 @@ export function apifySource(portal: ApifyPortal): ListingSource {
           const states = { oui: 0, non: 0, inconnu: 0 };
           for (const l of listings) states[l.furnished === true ? 'oui' : l.furnished === false ? 'non' : 'inconnu'] += 1;
           console.log(`  champs présents : ${fieldCoverage(items)}`);
+          // Résultats sans annonce (erreur ou blocage renvoyé par l'Actor) : messages d'état, pas de contenu d'annonce.
+          const notices = new Set<string>();
+          for (const item of items) {
+            if (toText(item.url)) continue;
+            for (const key of ['status', 'message', 'error', 'errorMessage', 'type', 'reason']) {
+              const value = item[key];
+              const text = typeof value === 'object' && value ? JSON.stringify(value) : toText(value);
+              if (text) notices.add(`${key}=${text.slice(0, 200)}`);
+            }
+          }
+          if (notices.size) console.log(`  messages de l'Actor : ${[...notices].slice(0, 6).join(' | ')}`);
           console.log(`  champs « meublé » : ${furnishedPaths(items)}`);
           console.log(`  meublé lu dans les données : ${states.oui} oui, ${states.non} non, ${states.inconnu} non précisé`);
           const lengths = listings.map((l) => l.description.length).sort((a, b) => a - b);
