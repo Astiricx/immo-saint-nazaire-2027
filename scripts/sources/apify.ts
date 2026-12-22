@@ -121,6 +121,22 @@ export const APIFY_PORTALS: ApifyPortal[] = [
     domain: 'leboncoin.fr',
     actors: [
       {
+        // Proxys fournis par l'Actor lui-même (ceux du compte Apify gratuit sont refusés par
+        // Leboncoin depuis mi-décembre 2026). Recherche « meublé » à Saint-Nazaire, 600 € et 20 m²
+        // au plus : le plafond de prix écarte les ventes. Fiche complète pour lire « meublé ».
+        actorId: 'leadsbrary/leboncoin-real-estate-scraper',
+        input: {
+          keywords: 'meublé',
+          city: CITY,
+          radius: 3000,
+          priceMax: SEARCH_MAX_RENT,
+          surfaceMin: CRITERIA.minSurface,
+          maxAds: 500,
+          forceDescription: true,
+        },
+        furnishedFilter: false,
+      },
+      {
         // Recherche par filtres (location, Saint-Nazaire, meublé, loyer, surface), proxys compris.
         // data_alchemist/leboncoin est bloqué par Leboncoin depuis mi-décembre 2026.
         actorId: 'omkar-cloud/leboncoin-real-estate-scraper',
@@ -495,7 +511,7 @@ export function toRawListing(
   if (!/^https?:\/\//i.test(url) || !url.includes(portal.domain)) return null;
 
   const rent = toNumber(
-    first(item, ['price_numeric', 'priceAmount', 'price', 'rent', 'monthlyRent', 'pricing.price', 'pricing.rent', 'priceValue', 'price_value']),
+    first(item, ['price_numeric', 'priceAmount', 'price_eur', 'price', 'rent', 'monthlyRent', 'pricing.price', 'pricing.rent', 'priceValue', 'price_value']),
   );
   const surface = toNumber(
     first(item, ['surfaceArea', 'surface', 'area_m2', 'livingArea', 'living_area', 'livingSpace', 'area', 'size', 'surface_m2', 'squareMeters']) ??
@@ -530,8 +546,8 @@ export function toRawListing(
   }
   if (/studio/i.test(typeHint) && !/studio/i.test(title)) title = `Studio - ${title}`;
 
-  const city = toText(first(item, ['location.city_label', 'location.city', 'city', 'address.city', 'address.addressLocality', 'locality']));
-  const postcode = toText(first(item, ['location.zipcode', 'postalCode', 'postal_code', 'zipcode', 'zipCode', 'postcode', 'address.postalCode']));
+  const city = toText(first(item, ['location.city_label', 'location.city', 'location_city', 'city', 'address.city', 'address.addressLocality', 'locality']));
+  const postcode = toText(first(item, ['location.zipcode', 'location_zipcode', 'postalCode', 'postal_code', 'zipcode', 'zipCode', 'postcode', 'address.postalCode']));
   const district = toText(first(item, ['district.name', 'district', 'location.district', 'neighborhood', 'neighbourhood', 'quartier']));
   const street = toText(first(item, ['address.street', 'address.streetAddress', 'street', 'streetAddress']));
 
