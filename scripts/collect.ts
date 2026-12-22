@@ -122,7 +122,15 @@ async function main() {
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
   const { file: previous, entries: previousEntries } = await readPrevious(today);
-  const history = process.env.RECOVER_HISTORY === '1' ? [...(await readGitHistory(today)), ...previousEntries] : previousEntries;
+  // RESET_HISTORY=1 : recherche réinitialisée, on repart d'un historique vide (le suivi Kanban,
+  // enregistré dans le navigateur, n'est pas touché).
+  const history =
+    process.env.RESET_HISTORY === '1'
+      ? []
+      : process.env.RECOVER_HISTORY === '1'
+        ? [...(await readGitHistory(today)), ...previousEntries]
+        : previousEntries;
+  if (process.env.RESET_HISTORY === '1') console.log('Recherche réinitialisée : historique des annonces vidé.');
   console.log(
     PRIVATE_MODE
       ? 'Mode privé : annonces publiées chiffrées, aucun contenu dans ce journal.'

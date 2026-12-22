@@ -15,6 +15,10 @@ on:
         description: Reprendre les annonces de toutes les collectes passées (historique git)
         type: boolean
         default: false
+      reset:
+        description: Réinitialiser la recherche (repartir d'un historique d'annonces vide)
+        type: boolean
+        default: false
       sources:
         description: "Collecte partielle : identifiants des sources, séparés par des virgules (vide = toutes)"
         type: string
@@ -62,6 +66,7 @@ jobs:
           COLLECT_DEBUG: ${{ inputs.debug && '1' || '' }}
           RECOVER_HISTORY: ${{ inputs.recover && '1' || '' }}
           ONLY_SOURCES: ${{ inputs.sources }}
+          RESET_HISTORY: ${{ inputs.reset && '1' || '' }}
 
       - name: Enregistrer les annonces dans le dépôt
         run: |
